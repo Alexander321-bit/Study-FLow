@@ -6,5 +6,7 @@ client_secret_*.json
 study-flow-google-token.json
 /study-flow
 /study-flow-linux-amd64
+/bin/
 /.local/
 google-token.json
+.idea

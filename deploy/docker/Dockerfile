@@ -2,8 +2,8 @@ FROM golang:1.26-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY *.go index.html ./
-RUN CGO_ENABLED=1 go build -o /out/study-flow .
+COPY cmd/study-flow/ ./cmd/study-flow/
+RUN CGO_ENABLED=1 go build -o /out/study-flow ./cmd/study-flow
 
 FROM ubuntu:24.04
 

@@ -1,0 +1,10 @@
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+client_secret_*.json
+study-flow-google-token.json
+/study-flow
+/study-flow-linux-amd64
+/.local/
+google-token.json

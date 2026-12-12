@@ -1,0 +1,12 @@
+services:
+  study-flow:
+    build:
+      context: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - study-flow-data:/data
+    restart: unless-stopped
+
+volumes:
+  study-flow-data:

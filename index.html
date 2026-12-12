@@ -1,0 +1,1301 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Classroom}}Импорт заданий · {{else if .Report}}Недельный отчёт · {{end}}Study Flow</title>
+<style>
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #222833; background: #f2f4f4; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { border-bottom: 1px solid #dce3e1; background: #fff; }
+.wrap { max-width: 1120px; margin: auto; padding-inline: clamp(16px, 4vw, 40px); }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 12px; flex-wrap: wrap; padding-block: 8px; }
+.brand { font-weight: 800; letter-spacing: -.04em; font-size: 1.35rem; }
+.brand span { color: #166658; }
+main { padding-block: 34px 50px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.05em; line-height: 1.12; }
+h2 { font-size: 1.22rem; letter-spacing: -.025em; }
+p, small { color: #505e63; }
+.intro { margin: 8px 0 22px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.stack { display: grid; gap: 18px; min-width: 0; }
+.panel { background: white; border: 1px solid #dce3e1; border-radius: 16px; padding: clamp(15px, 3vw, 22px); }
+.panel h2 { margin-bottom: 12px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid #eaf0ee; overflow-wrap: anywhere; }
+.list li:first-child { padding-top: 0; }
+.list li:last-child { border-bottom: 0; }
+.time { font-variant-numeric: tabular-nums; color: #166658; font-weight: 650; font-size: .88rem; }
+.schedule-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.schedule-nav a { display: inline-flex; align-items: center; min-height: 42px; padding: 6px 10px; border: 1px solid #bacbc7; border-radius: 8px; color: #17594e; font-size: .88rem; font-weight: 650; text-decoration: none; }
+.schedule-nav a:hover { background: #ecf5f2; }
+.schedule-nav a[aria-current="page"] { background: #166658; color: #fff; border-color: #166658; }
+.mode-nav { margin-bottom: 0; }
+.import-panel { max-width: 760px; margin-top: 18px; }
+.import-controls { margin: 14px 0; }
+.import-controls label:has(input[type="checkbox"]) { display: flex; align-items: center; }
+.import-controls input[type="checkbox"] { width: auto; min-height: 0; }
+.import-panel .list li > details { margin-top: 4px; }
+.import-panel .list + form { margin-top: 16px; }
+.deadline-panel { margin-top: 18px; }
+.deadline-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.deadline-viewport { max-height: min(68vh, 720px); overflow: auto; border: 1px solid #dce3e1; border-radius: 10px; }
+.deadline-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.deadline-week { min-width: 56rem; }
+.deadline-table th, .deadline-table td { border-right: 1px solid #eaf0ee; border-bottom: 1px solid #eaf0ee; padding: 6px; vertical-align: top; }
+.deadline-table th:last-child, .deadline-table td:last-child { border-right: 0; }
+.deadline-table tbody tr:last-child > * { border-bottom: 0; }
+.deadline-table thead th { position: sticky; top: 0; z-index: 2; background: #edf5f3; border-bottom: 1px solid #dce3e1; font-size: .85rem; text-align: left; }
+.deadline-table thead th:first-child { left: 0; z-index: 3; width: 4.25rem; }
+.deadline-table thead a { display: block; color: #17594e; margin: -6px; padding: 8px 6px; }
+.deadline-table tbody th { position: sticky; left: 0; z-index: 1; background: #fff; height: 40px; color: #505e63; font-size: .8rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.calendar-availability { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.calendar-availability + .calendar-cell { cursor: pointer; }
+.calendar-cell:has(.calendar-add:hover), .calendar-cell:focus-within { background: #f5faf8; }
+.calendar-add { display: block; width: max-content; min-width: 24px; padding-inline: 5px; border-radius: 4px; color: #17594e; text-align: center; text-decoration: none; }
+.calendar-add:hover { background: #e1efea; }
+.calendar-availability a { display: block; color: inherit; text-decoration: none; }
+.calendar-availability a:hover { text-decoration: underline; }
+.calendar-editor a { color: #17594e; }
+.calendar-editor { position: fixed; inset: 0; z-index: 4; width: min(520px, calc(100% - 32px)); height: fit-content; max-height: calc(100% - 32px); margin: auto; overflow: auto; border: 1px solid #dce3e1; border-radius: 10px; padding: 16px; }
+.calendar-editor::backdrop { background: #22283366; }
+.calendar-editor h3 { margin: 0 0 6px; font-size: 1rem; }
+.calendar-editor .schedule-nav { margin-block: 8px; }
+.calendar-editor form { margin-top: 10px; }
+.calendar-editor :focus-visible { outline-offset: 1px; }
+.deadline-card { margin-top: 5px; }
+.calendar-availability li { background: #edf3ff; border: 1px dashed #8198bf; border-radius: 5px; padding: 3px 5px; color: #2c4772; font-size: .76rem; overflow-wrap: anywhere; }
+.calendar-availability span { display: block; font-weight: 650; font-variant-numeric: tabular-nums; }
+.deadline-card { background: #edf5f3; border-inline-start: 3px solid #297f71; border-radius: 5px; padding: 4px 6px; overflow-wrap: anywhere; }
+.deadline-card + .deadline-card { margin-top: 5px; }
+.deadline-card.is-overdue { background: #fff3e9; border-color: #9c351b; }
+.deadline-card summary, .deadline-info { font-size: .82rem; }
+.deadline-edit { display: block; color: #17594e; font-size: .82rem; font-weight: 650; }
+.deadline-card time { font-variant-numeric: tabular-nums; }
+.deadline-info { margin-top: 4px; }
+.deadline-info > * { display: block; }
+.calendar-empty { margin-bottom: 8px; }
+.schedule-period { margin-bottom: 10px; font-weight: 650; }
+.schedule-day + .schedule-day { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eaf0ee; }
+.schedule-day h3 { margin: 0 0 5px; font-size: .92rem; }
+.block-action button { min-height: 34px; padding: 3px 8px; font-size: .82rem; }
+.pin-status { color: #17594e; font-weight: 650; }
+.pinned-blocks { margin-top: 12px; }
+.pinned-blocks .list { margin-top: 8px; }
+.complete { margin-top: 14px; }
+.complete small { display: block; margin-bottom: 5px; overflow-wrap: anywhere; }
+.task-status { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.deficit-detail > small { display: block; }
+.preview-scenario + .preview-scenario { margin-top: 12px; }
+.preview-result { margin-top: 16px; padding-top: 12px; border-top: 1px solid #eaf0ee; }
+.preview-result h3 { margin: 0 0 4px; font-size: 1rem; }
+.preview-result .list { margin-top: 8px; }
+.history-panel h3 { margin: 0 0 6px; font-size: .92rem; }
+.history-panel .list + h3 { margin-top: 14px; }
+.report-period { margin-block: 18px; }
+.report-date { max-width: 430px; }
+.report-totals { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 16px 0 0; }
+.report-totals dt { color: #505e63; }
+.report-totals dd { margin: 0; font-size: 1.45rem; font-weight: 750; }
+.report-list li { grid-template-columns: minmax(0, 1fr) max-content; column-gap: 12px; }
+.report-list meter { grid-column: 1 / -1; width: 100%; height: 12px; }
+.report-list meter::-webkit-meter-optimum-value { background: #297f71; }
+.report-list meter::-moz-meter-bar { background: #297f71; }
+.hint { font-size: .88rem; margin-block: 8px; }
+.form { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; }
+.task-form-message { flex: 1 0 100%; font-size: .88rem; }
+.weekly-days { flex: 1 0 100%; margin: 0; border: 1px solid #dce3e1; border-radius: 8px; padding: 6px 10px 10px; }
+.weekly-day-options { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.weekly-day-options label { display: flex; align-items: center; }
+.weekly-day-options input { width: auto; min-height: 0; }
+.weekly-series { padding-block: 8px; }
+.weekly-series > details { margin-top: 8px; padding-inline-start: 10px; }
+.weekly-heading { font-size: 1rem; margin: 10px 0 6px; }
+.edit { padding-block: 12px; border-top: 1px solid #eaf0ee; }
+label { display: grid; gap: 4px; font-size: .88rem; color: #46565a; max-width: 100%; }
+.field { flex: 1 1 160px; min-width: 0; }
+.name { flex-basis: 100%; }
+.task-timing { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: start; gap: 9px; }
+.task-timing > .date-field { flex: 3 1 146px; }
+.task-timing > label { flex: 2 1 110px; }
+input, select, button { border: 1px solid #bacbc7; border-radius: 8px; padding: 8px 11px; font: inherit; min-height: 42px; }
+input, select { width: 100%; min-width: 0; color: #222833; background: #fff; }
+button { cursor: pointer; background: #fff; color: #17594e; font-weight: 650; }
+button:hover { background: #ecf5f2; }
+.primary { background: #166658; color: white; border-color: #166658; }
+.primary:hover { background: #104e44; }
+:focus-visible { outline: 3px solid #297f71; outline-offset: 2px; }
+.bad { color: #9c351b; }
+.alert { margin-bottom: 18px; background: #fff3e9; border-color: #f0c8ad; }
+.clock { margin-bottom: 18px; }
+summary { cursor: pointer; color: #17594e; font-weight: 650; }
+details .form { margin-top: 10px; }
+@media (max-width: 740px) { .grid { grid-template-columns: 1fr; } }
+
+.date-field { display: grid; gap: 4px; }
+.date-field > details { position: relative; min-width: 0; }
+.date-field summary { width: max-content; font-size: .82rem; }
+.clock-fields { grid-template-columns: minmax(0, 240px) auto; column-gap: 9px; justify-content: start; }
+.clock-fields > label, .clock-fields > details { grid-column: 1 / -1; }
+.clock-fields > input { font-size: .88rem; }
+.calendar { position: absolute; z-index: 4; inset-inline-start: 0; top: 100%; width: min(270px, calc(100vw - 64px)); padding: 8px; border: 1px solid #dce3e1; border-radius: 8px; background: #fff; box-shadow: 0 6px 18px #22283326; font-size: .83rem; margin-top: 4px; }
+.date-field:has(input:is([name="end"], [name="until_date"])) .calendar { inset-inline: auto 0; }
+.calendar-editor .date-field .calendar[popover] { position: fixed; inset: auto; height: fit-content; margin: 0; min-height: 0; overflow: auto; }
+.calendar-head { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; }
+.calendar-grid span { padding-block: 3px; }
+.calendar button { padding: 2px; min-height: 30px; min-width: 26px; font-size: .83rem; }
+.calendar-grid button { min-width: 0; }
+.calendar button[aria-pressed="true"] { background: #166658; color: white; }
+@media (max-width: 420px) {
+  .clock-fields { grid-template-columns: minmax(0, 1fr); }
+  .clock-fields > button { grid-row: 4; justify-self: start; }
+}
+
+/* Visual refresh */
+:root {
+  color-scheme: light;
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+  color: #172a35;
+  background: #f3f5f1;
+  --ink: #172a35;
+  --muted: #64757b;
+  --line: #dce5df;
+  --green: #176b58;
+  --green-dark: #0e4c40;
+  --mint: #e4f2e9;
+  --orange: #e98650;
+  --paper: #fffefa;
+}
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 92% 3%, #dcefe4 0, transparent 27rem),
+    radial-gradient(ellipse at 2% 28%, #f8eadd 0, transparent 22rem),
+    #f3f5f1;
+}
+header {
+  position: relative;
+  border: 0;
+  background: #fffefaed;
+  box-shadow: 0 1px 0 #d9e3dd;
+  backdrop-filter: blur(14px);
+}
+.bar { min-height: 78px; }
+.brand {
+  font-size: 1.48rem;
+  letter-spacing: -.065em;
+  color: var(--ink);
+}
+.brand span { color: var(--green); }
+.schedule-nav { gap: 6px; }
+.schedule-nav a {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #596c6d;
+  padding: 7px 15px;
+  font-size: .9rem;
+  transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+.schedule-nav a:hover {
+  background: #edf4ef;
+  color: var(--green-dark);
+  transform: translateY(-1px);
+}
+.schedule-nav a[aria-current="page"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
+  box-shadow: 0 5px 14px #172a3526;
+}
+main { padding-block: clamp(30px, 5vw, 58px) 72px; }
+h1 {
+  color: var(--ink);
+  font-size: clamp(2.35rem, 6vw, 4.2rem);
+  letter-spacing: -.075em;
+  line-height: 1;
+}
+h2 { color: var(--ink); font-size: 1.25rem; letter-spacing: -.04em; }
+h3 { color: var(--ink); letter-spacing: -.025em; }
+p, small { color: var(--muted); }
+.intro { margin: 12px 0 27px; font-size: 1.03rem; }
+.grid { gap: 20px; grid-template-columns: minmax(0, 1.12fr) minmax(310px, .88fr); }
+.stack { gap: 20px; }
+.panel {
+  border: 1px solid #dce5df;
+  border-radius: 22px;
+  padding: clamp(19px, 3vw, 28px);
+  background: var(--paper);
+  box-shadow: 0 12px 35px #2545370b, 0 2px 6px #25453708;
+}
+.panel h2 { margin-bottom: 17px; }
+.clock {
+  position: relative;
+  overflow: hidden;
+  border-color: #d7e9dd;
+  background: linear-gradient(120deg, #e5f2e9, #f8f6e9 72%, #f8eee3);
+}
+.clock::after {
+  content: "";
+  position: absolute;
+  width: 110px;
+  height: 110px;
+  right: -30px;
+  top: -45px;
+  border: 1px solid #176b5824;
+  border-radius: 50%;
+  box-shadow: 0 0 0 14px #176b5808, 0 0 0 30px #176b5805;
+  pointer-events: none;
+}
+.clock strong, .clock time { color: var(--green-dark); }
+.list li { border-color: #e9eee9; padding: 13px 0; }
+.time { color: var(--green); font-size: .83rem; letter-spacing: .015em; }
+.schedule-day + .schedule-day { border-color: #e4ebe5; }
+.schedule-period { color: var(--muted); font-size: .94rem; }
+details.edit, .preview-scenario, .pinned-blocks {
+  border-color: #e1e9e2;
+}
+summary { color: var(--green-dark); }
+input, select, button {
+  border-color: #d4dfd8;
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fffefa;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease, transform .16s ease;
+}
+input:hover, select:hover { border-color: #a7c3b4; }
+input:focus, select:focus { border-color: var(--green); }
+button {
+  color: var(--green-dark);
+  box-shadow: 0 2px 4px #172a3508;
+}
+button:hover { background: #eaf4ec; transform: translateY(-1px); }
+.primary {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+  box-shadow: 0 6px 15px #176b5826;
+}
+.primary:hover { background: var(--green-dark); color: white; }
+:focus-visible { outline-color: #e98650; }
+.bad { color: #a9442c; }
+.alert { background: #fff1e8; border-color: #f0c3a5; }
+.deadline-viewport { border-color: #dce5df; border-radius: 16px; background: #fffefa; }
+.deadline-table th, .deadline-table td { border-color: #e7ece7; }
+.deadline-table thead th { background: #e8f2ea; border-color: #dce5df; }
+.deadline-table thead a, .deadline-edit, .calendar-editor a { color: var(--green-dark); }
+.deadline-table tbody th { background: #fffefa; color: var(--muted); }
+.calendar-availability li {
+  border-color: #a9c5e0;
+  border-radius: 9px;
+  background: #edf4fb;
+  color: #34566e;
+  padding: 5px 7px;
+}
+.deadline-card {
+  border-radius: 9px;
+  background: #e8f3ea;
+  border-color: var(--green);
+  padding: 6px 8px;
+}
+.deadline-card.is-overdue { background: #fff0e8; border-color: #b94a2f; }
+.calendar-editor {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 22px;
+  background: var(--paper);
+  box-shadow: 0 22px 70px #14271f30;
+}
+.calendar-editor::backdrop { background: #14271f88; backdrop-filter: blur(3px); }
+.report-totals dd { color: var(--green-dark); font-size: 1.7rem; letter-spacing: -.05em; }
+.report-list meter::-webkit-meter-optimum-value { background: var(--green); }
+.report-list meter::-moz-meter-bar { background: var(--green); }
+.calendar { border-color: var(--line); border-radius: 14px; background: var(--paper); box-shadow: 0 12px 30px #172a3520; }
+.calendar button[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: white; }
+@media (max-width: 740px) {
+  .bar { align-items: flex-start; padding-block: 14px; }
+  .mode-nav { width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 3px; }
+  .mode-nav a { flex: 0 0 auto; }
+  .grid { grid-template-columns: 1fr; }
+}
+/* Page composition */
+:root {
+  --ink: #172923;
+  --muted: #687a70;
+  --line: #d7e1d8;
+  --green: #256c4d;
+  --green-dark: #194632;
+  --mint: #e4efe4;
+  --paper: #fffdf7;
+  --orange: #e59a62;
+}
+body {
+  background:
+    linear-gradient(90deg, transparent 0 4.5%, #e8eee6 4.5% calc(4.5% + 1px), transparent calc(4.5% + 1px)),
+    #f4f4ed;
+}
+header {
+  background: #19372b;
+  box-shadow: none;
+}
+.bar {
+  max-width: 1440px;
+  min-height: 84px;
+}
+.brand { color: #fffdf7; font-size: 1.55rem; }
+.brand span { color: #a7d2a8; }
+.mode-nav a { color: #cfddd1; }
+.mode-nav a:hover { background: #ffffff16; color: white; }
+.mode-nav a[aria-current="page"] {
+  color: #19372b;
+  background: #dcebd9;
+  border-color: #dcebd9;
+  box-shadow: none;
+}
+main.wrap {
+  max-width: 1440px;
+  padding-inline: clamp(22px, 6vw, 88px);
+}
+main > h1 {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 14px 0 19px;
+  font-size: clamp(2.8rem, 7vw, 5.3rem);
+  letter-spacing: -.085em;
+}
+main > h1::after {
+  content: "";
+  display: block;
+  width: 72px;
+  height: 5px;
+  margin-top: 20px;
+  border-radius: 9px;
+  background: var(--orange);
+}
+.intro {
+  max-width: 660px;
+  margin: 0 0 30px;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+.grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr);
+  gap: 24px;
+}
+.grid > .stack:first-child > .panel:first-child {
+  border-top: 5px solid var(--green);
+}
+.grid > .stack:last-child > .panel:first-child {
+  background: var(--paper);
+}
+.panel {
+  border-radius: 9px;
+  box-shadow: 0 12px 30px #263b2d0b;
+}
+.panel h2 {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.clock {
+  min-height: 136px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--paper);
+}
+.clock::before {
+  content: "ТВОЙ РИТМ СЕГОДНЯ";
+  color: #66836d;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.clock::after { top: 16px; right: 24px; width: 72px; height: 72px; border-color: #698f6b55; }
+.clock strong, .clock time { font-size: 1.25rem; }
+.schedule-day {
+  padding: 10px 12px;
+  border-left: 2px solid #d5e4d4;
+}
+.schedule-day + .schedule-day { margin-top: 12px; }
+.list li { padding: 14px 0; }
+.task-status { margin-top: 4px; }
+.deadline-panel, .import-panel, .report-panel { margin-top: 20px; }
+.deadline-heading { margin-bottom: 14px; }
+.deadline-heading h2 { border: 0; padding: 0; }
+.deadline-viewport { border-radius: 8px; }
+.report-period { padding: 18px 20px; background: var(--paper); border-radius: 9px; }
+.calendar-editor { border-radius: 12px; }
+.theme-toggle {
+  min-height: 38px;
+  padding: 5px 12px;
+  border-color: #ffffff44;
+  background: transparent;
+  color: #fffdf7;
+  white-space: nowrap;
+}
+.theme-toggle:hover { background: #ffffff18; }
+@media (max-width: 740px) {
+  body { background: #f4f4ed; }
+  .bar { min-height: 0; }
+  main.wrap { padding-inline: 18px; }
+  main > h1 { font-size: clamp(2.7rem, 13vw, 4rem); }
+  .grid { grid-template-columns: 1fr; }
+  .clock::after { right: 16px; }
+}
+body[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e8eee8;
+  --muted: #a6b5aa;
+  --line: #394b42;
+  --green: #8bc6a0;
+  --green-dark: #b7dfc0;
+  --paper: #202c27;
+  background: #151e1a;
+  color: #e8eee8;
+}
+body[data-theme="dark"] header { background: #101814; }
+body[data-theme="dark"] .brand,
+body[data-theme="dark"] h1,
+body[data-theme="dark"] h2,
+body[data-theme="dark"] h3,
+body[data-theme="dark"] strong { color: #eef2e9; }
+body[data-theme="dark"] .mode-nav a { color: #c4d2c7; }
+body[data-theme="dark"] .mode-nav a[aria-current="page"] { color: #172923; background: #b7dfc0; }
+body[data-theme="dark"] .schedule-nav:not(.mode-nav) a[aria-current="page"] {
+  color: #c8ddce;
+  background: #30483a;
+  border-color: #496552;
+  box-shadow: none;
+}
+body[data-theme="dark"] .schedule-nav a:hover {
+  color: #d3e4d7;
+  background: #30483a;
+  border-color: #496552;
+  box-shadow: none;
+}
+body[data-theme="dark"] .calendar-cell:has(.calendar-add:hover),
+body[data-theme="dark"] .calendar-cell:focus-within,
+body[data-theme="dark"] .calendar-add:hover {
+  color: #d3e4d7;
+  background: #30483a;
+}
+body[data-theme="dark"] .calendar-availability a:hover,
+body[data-theme="dark"] .deadline-edit:hover {
+  color: #e0eee3;
+  background: #30483a;
+}
+body[data-theme="dark"] p,
+body[data-theme="dark"] small,
+body[data-theme="dark"] label { color: #a6b5aa; }
+body[data-theme="dark"] .panel,
+body[data-theme="dark"] .calendar-editor,
+body[data-theme="dark"] .calendar,
+body[data-theme="dark"] .deadline-viewport {
+  color: #e8eee8;
+  background: #202c27;
+  border-color: #394b42;
+  box-shadow: 0 12px 32px #00000024;
+}
+body[data-theme="dark"] .clock,
+body[data-theme="dark"] .grid > .stack:last-child > .panel:first-child,
+body[data-theme="dark"] .report-period { background: #202c27; }
+body[data-theme="dark"] .clock::before { color: #a8c9ae; }
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] button {
+  color: #e8eee8;
+  background: #18231e;
+  border-color: #46594e;
+}
+body[data-theme="dark"] button:hover { background: #2b4034; }
+body[data-theme="dark"] button.primary {
+  color: #102016;
+  background: #91c7a0;
+  border-color: #91c7a0;
+}
+body[data-theme="dark"] .theme-toggle { background: transparent; color: #fffdf7; border-color: #ffffff44; }
+body[data-theme="dark"] .list li,
+body[data-theme="dark"] .schedule-day,
+body[data-theme="dark"] .panel h2,
+body[data-theme="dark"] .deadline-table th,
+body[data-theme="dark"] .deadline-table td { border-color: #394b42; }
+body[data-theme="dark"] .schedule-day { border-left-color: #4a6654; }
+body[data-theme="dark"] .deadline-table thead th { background: #293d32; color: #dce8dc; }
+body[data-theme="dark"] .deadline-table tbody th { background: #202c27; color: #a6b5aa; }
+body[data-theme="dark"] .deadline-card { background: #2c4537; }
+body[data-theme="dark"] .deadline-card.is-overdue,
+body[data-theme="dark"] .alert { background: #492f26; }
+body[data-theme="dark"] .calendar-availability li {
+  color: #c6d9ed;
+  background: #26394a;
+  border-color: #506b84;
+}
+body[data-theme="dark"] summary,
+body[data-theme="dark"] a { color: #a8d7b3; }
+body[data-theme="dark"] button.primary { color: #102016; }
+body[data-theme="dark"] .calendar-editor::backdrop { background: #000a; }
+@media (max-width: 740px) {
+  body:not([data-theme="dark"]) { background: #f4f4ed; }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand">Study <span>Flow</span></div>
+<nav class="schedule-nav mode-nav" aria-label="Режим работы">
+<a href="{{.FormURL}}"{{if not (or .Calendar .Report .Classroom)}} aria-current="page"{{end}}>Форма</a>
+<a href="{{.CalendarURL}}"{{if .Calendar}} aria-current="page"{{end}}>Календарь</a>
+<a href="/report"{{if .Report}} aria-current="page"{{end}}>Отчёт</a>
+<a href="/classroom"{{if .Classroom}} aria-current="page"{{end}}>Импорт</a>
+</nav>
+<button class="theme-toggle" type="button" aria-pressed="false">Тёмная тема</button>
+</div></header>
+<main class="wrap" data-plan-now="{{input .Now}}">
+{{if .Classroom}}
+{{template "classroom-import" .}}
+{{else if .Report}}
+{{template "weekly-report" .}}
+{{else}}
+<h1>Учебный план</h1>
+{{if .Calendar}}
+<section class="panel deadline-panel">
+<div class="deadline-heading">
+<h2>Дедлайны и свободное время</h2>
+<small>Местное время · {{input .Now}}</small>
+</div>
+{{if .Message}}<p class="bad" role="alert">{{.Message}}</p>{{end}}
+{{with .Calendar}}
+<nav class="schedule-nav" aria-label="Период календаря">
+<a href="{{.TodayURL}}"{{if .Today}} aria-current="page"{{end}}>Сегодня</a>
+<a href="{{.WeekURL}}"{{if not .SingleDay}} aria-current="page"{{end}}>Неделя</a>
+</nav>
+<p class="schedule-period">{{if .SingleDay}}{{day .First}}{{else}}{{.First.Format "02/01/2006"}} — {{.Last.Format "02/01/2006"}}{{end}}</p>
+<nav class="schedule-nav" aria-label="Навигация по календарю">
+{{if .Previous}}<a href="{{.Previous}}">{{if .SingleDay}}‹ Предыдущий день{{else}}‹ Предыдущая неделя{{end}}</a>{{end}}
+{{if and .CurrentWeek (not .SingleDay)}}<a href="{{.CurrentWeek}}">Текущая неделя</a>{{end}}
+{{if .Next}}<a href="{{.Next}}">{{if .SingleDay}}Следующий день ›{{else}}Следующая неделя ›{{end}}</a>{{end}}
+</nav>
+{{with $.Editor}}
+<dialog open id="calendar-editor" class="calendar-editor" aria-labelledby="calendar-editor-title">
+<h3 id="calendar-editor-title">{{.Heading}}</h3>
+{{if .Message}}<p class="bad" role="alert">{{.Message}}</p>{{end}}
+{{if eq .Kind "add"}}
+<p>{{.SlotLabel}}</p>
+<nav class="schedule-nav" aria-label="Добавить в календарь">
+<a href="{{$.CalendarURL}}&amp;edit=task&amp;slot={{.Slot}}#calendar-editor">Задачу</a>
+<a href="{{$.CalendarURL}}&amp;edit=window&amp;slot={{.Slot}}#calendar-editor">Свободное окно</a>
+</nav>
+{{else if eq .Kind "choose-window"}}
+<ul class="list">
+{{range .Choices}}
+<li>
+{{if .RuleID}}
+<a href="{{weeklyURL $.FormURL .RuleID .Date}}">{{input .Start}} — {{input .End}}</a>
+<small>Еженедельное окно · правки в режиме «Форма»</small>
+{{else}}
+<a href="{{$.CalendarURL}}&amp;edit=window&amp;id={{.ID}}#calendar-editor">{{input .Start}} — {{input .End}}</a>
+{{end}}
+</li>
+{{end}}
+</ul>
+{{else}}
+<p class="hint" id="date-format">Формат даты и времени — ДД/ММ/ГГГГ ЧЧ:ММ.</p>
+<form class="form" method="post" action="{{$.ChangeURL}}#calendar-editor">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+{{if .HasID}}<input type="hidden" name="id" value="{{.ID}}">{{end}}
+{{if eq .Kind "task"}}
+{{template "task-fields" .Task}}
+<button class="primary" name="action" value="save-task">Сохранить задачу</button>
+{{if .HasID}}{{template "remove-task-button"}}{{end}}
+{{else}}
+{{if not .HasID}}
+<input type="hidden" name="slot" value="{{.Slot}}">
+<p class="task-form-message">Новое окно должно помещаться в выбранную ячейку календаря.</p>
+{{end}}
+{{template "window-fields" .Window}}
+<button class="primary" name="action" value="save-window">Сохранить интервал</button>
+{{end}}
+</form>
+{{end}}
+<a href="{{$.CalendarURL}}" id="calendar-editor-cancel">Отмена</a>
+</dialog>
+{{end}}
+{{if not .HasDeadlines}}<p class="calendar-empty">На этот период дедлайнов нет.</p>{{end}}
+<div class="deadline-viewport" role="region" aria-label="Календарь по дням и часам" tabindex="0" data-start-hour="{{.InitialHour}}">
+<table class="deadline-table{{if not .SingleDay}} deadline-week{{end}}" aria-label="Дедлайны и свободное время">
+<thead>
+<tr>
+<th scope="col">Время</th>
+{{range .Days}}
+<th scope="col">{{if $.Calendar.SingleDay}}{{day .Date}}{{else}}<a href="{{.URL}}">{{day .Date}}</a>{{end}}</th>
+{{end}}
+</tr>
+</thead>
+<tbody>
+{{range .Hours}}
+<tr data-hour="{{.Hour}}">
+<th scope="row">{{.Label}}</th>
+{{range .Cells}}
+<td id="slot-{{.Slot}}"{{if .AddURL}} class="calendar-cell"{{end}}>
+{{if .AddURL}}<a class="calendar-add" href="{{.AddURL}}" aria-label="Добавить в календарь на {{.Slot}}">+</a>{{end}}
+{{with .FreeTime}}
+<ul class="calendar-availability">
+{{range .}}<li><a href="{{.EditURL}}">Свободно <span>{{.Label}}</span>{{if .RecurrenceLabel}}<small>{{.RecurrenceLabel}}</small>{{end}}</a></li>{{end}}
+</ul>
+{{end}}
+{{range .Deadlines}}
+<div class="deadline-card{{if .Overdue}} is-overdue{{end}}">
+<a class="deadline-edit" href="{{$.CalendarURL}}&amp;edit=task&amp;id={{.ID}}#calendar-editor"><time datetime="{{.Deadline.Format "2006-01-02T15:04:05Z07:00"}}">{{.Deadline.Format "15:04"}}</time> {{.Title}}</a>
+<details class="deadline-info">
+<summary>Сведения</summary>
+{{if .Category}}<span>{{.Category}}</span>{{end}}
+{{template "task-status" .}}
+</details>
+</div>
+{{end}}
+</td>
+{{end}}
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{end}}
+</section>
+{{else}}
+<p class="intro">Меняй задачи и свободное время, чтобы увидеть, как перестраивается план.</p>
+{{if .Message}}<div class="panel alert" role="alert">{{.Message}}</div>{{end}}
+<div class="panel clock">
+<p><strong>Местное время при расчёте</strong> · {{input .Now}} (UTC{{.Now.Format "-07:00"}})</p>
+<p class="hint" id="date-format">Формат даты и времени — ДД/ММ/ГГГГ ЧЧ:ММ.</p>
+</div>
+<div class="grid">
+<div class="stack">
+<section class="panel">
+<h2>Расписание</h2>
+<nav class="schedule-nav" aria-label="Вид расписания">
+<a href="/?view=today"{{if .Schedule.Today}} aria-current="page"{{end}}>Сегодня</a>
+<a href="/"{{if not .Schedule.Today}} aria-current="page"{{end}}>Неделя</a>
+</nav>
+{{if .Schedule.Today}}
+<p class="schedule-period">{{day .Schedule.First}}</p>
+{{else}}
+<p class="schedule-period">{{.Schedule.First.Format "02/01/2006"}} — {{.Schedule.Last.Format "02/01/2006"}}</p>
+<nav class="schedule-nav" aria-label="Переход между неделями">
+{{if .Schedule.Previous}}<a href="{{.Schedule.Previous}}" aria-label="Предыдущая неделя">‹ Предыдущая</a>{{end}}
+{{if .Schedule.OtherWeek}}<a href="/">Текущая неделя</a>{{end}}
+{{if .Schedule.Next}}<a href="{{.Schedule.Next}}" aria-label="Следующая неделя">Следующая ›</a>{{end}}
+</nav>
+{{end}}
+{{range .Schedule.Days}}
+<div class="schedule-day">
+{{if not $.Schedule.Today}}<h3>{{day .Date}}</h3>{{end}}
+<ul class="list">
+{{range .Blocks}}
+<li>
+<span class="time">{{dailySpan .}} · {{.Minutes}} мин</span><strong>{{.Title}}</strong>
+<form class="block-action" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+{{if .PinID}}
+<small class="pin-status">Закреплён</small>
+<input type="hidden" name="id" value="{{.PinID}}">
+<button name="action" value="unpin-block">Снять закрепление</button>
+{{else}}
+<input type="hidden" name="plan_now" value="{{$.Now.Unix}}">
+<input type="hidden" name="task_id" value="{{.TaskID}}">
+<input type="hidden" name="block_start" value="{{.Original.Start.Unix}}">
+<input type="hidden" name="block_end" value="{{.Original.End.Unix}}">
+<button name="action" value="pin-block">Закрепить</button>
+{{end}}
+</form>
+</li>
+{{end}}
+</ul>
+</div>
+{{else}}
+<p>{{if .Schedule.Today}}На сегодня блоков нет.{{else}}На этой неделе блоков нет.{{end}}</p>
+{{end}}
+{{if .Pins}}
+<details class="pinned-blocks" id="pinned-blocks"{{if or .Message .WeeklyMessage .HasPinIssues}} open{{end}}>
+<summary>Закреплённые блоки</summary>
+<ul class="list">
+{{range .Pins}}
+<li>
+<span class="time">{{input .Start}} – {{input .End}}</span>
+<strong>{{.Title}}</strong>
+{{if .Issue}}<small class="bad">{{.Issue}}</small>{{end}}
+<form class="block-action" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.PinID}}">
+<button name="action" value="unpin-block">Снять закрепление</button>
+</form>
+</li>
+{{end}}
+</ul>
+</details>
+{{end}}
+{{with .Schedule.NextBlock}}
+<form class="complete" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="plan_now" value="{{$.Now.Unix}}">
+<small id="next-block">{{span .}} · {{.Title}}</small>
+<button class="primary" name="action" value="complete" aria-describedby="next-block">Выполнить ближайший блок</button>
+</form>
+{{end}}
+</section>
+<section class="panel history-panel">
+<h2>История выполнения</h2>
+{{if .CompletedTasks}}
+<h3>Завершённые задачи</h3>
+<ul class="list">
+{{range .CompletedTasks}}
+<li><strong>{{.Title}}</strong>{{if .Category}}<small>{{.Category}}</small>{{end}}</li>
+{{end}}
+</ul>
+<h3>Выполненные блоки</h3>
+{{end}}
+<ul class="list">
+{{range .History}}
+<li><span class="time">{{span .}} · {{.Minutes}} мин</span><strong>{{.Title}}</strong></li>
+{{else}}<li>Выполненных блоков пока нет.</li>{{end}}
+</ul>
+</section>
+</div>
+<div class="stack">
+<section class="panel">
+<h2>Задачи</h2>
+<ul class="list">
+{{range .ActiveTasks}}
+<li>
+<strong>{{.Title}}</strong>
+{{if .Category}}<small>{{.Category}}</small>{{end}}
+<small class="task-status">
+<span>Срок {{date .Deadline}}</span>
+{{template "task-status" .}}
+</small>
+{{if .Missing}}
+<details class="deficit-detail">
+<summary>Почему не хватает времени</summary>
+<small>Осталось {{.Remaining}} мин · Запланировано {{.Planned}} мин · Дефицит {{.Missing}} мин</small>
+{{if .Overdue}}
+<small>Дедлайн уже наступил.</small>
+{{else}}
+{{with index $.DeficitReasons .ID}}
+{{if .Automatic}}<small>Блоки других задач до дедлайна · {{.Automatic}} мин</small>{{end}}
+{{if .Pinned}}<small>Закреплённые блоки других задач до дедлайна · {{.Pinned}} мин</small>{{end}}
+{{if .WithoutOtherTasks}}<small>Даже без блоков других задач не хватило бы {{.WithoutOtherTasks}} мин.</small>{{end}}
+{{end}}
+{{end}}
+</details>
+{{end}}
+<details{{if and (eq $.FailedAction "save-task") (eq $.FailedEditID .ID)}} open{{end}}>
+<summary>Изменить задачу</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{if and (eq $.FailedAction "save-task") (eq $.FailedEditID .ID)}}
+{{template "task-fields" $.EditTask}}
+{{else}}
+{{template "task-fields" (taskFields .)}}
+{{end}}
+<button name="action" value="save-task">Сохранить задачу</button>
+{{template "remove-task-button"}}
+</form>
+</details>
+</li>
+{{else}}<li>Активных задач пока нет.</li>{{end}}
+</ul>
+<details class="edit" id="add-task"{{if and .AddTask.Message (not .FailedEditID)}} open{{end}}>
+<summary>Добавить задачу</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#add-task">
+<input type="hidden" name="revision" value="{{.Revision}}">
+{{if .AddTask.Message}}<p class="task-form-message bad" role="alert">{{.AddTask.Message}}</p>{{end}}
+{{template "task-fields" .AddTask}}
+<button name="action" value="save-task">Добавить</button>
+</form>
+</details>
+{{if or .ActiveTasks .Preview.Message}}
+<details class="edit" id="plan-preview"{{if or .Preview.Result .Preview.Message}} open{{end}}>
+<summary>Пробный пересчёт</summary>
+<p class="hint">Примерь свободное окно или новый дедлайн и сравни дефицит. Сохранить правку можно в обычной форме.</p>
+{{if .Preview.Message}}<p class="hint bad" role="alert">{{.Preview.Message}}</p>{{end}}
+{{if .ActiveTasks}}
+<details class="preview-scenario"{{if eq .Preview.Action "window"}} open{{end}}>
+<summary>Добавить свободное окно</summary>
+<form class="form" method="post" action="{{.PreviewURL}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<input type="hidden" name="scenario" value="window">
+{{template "window-fields" .Preview.Window}}
+<button>Рассчитать с новым окном</button>
+</form>
+</details>
+<details class="preview-scenario"{{if eq .Preview.Action "deadline"}} open{{end}}>
+<summary>Перенести дедлайн</summary>
+<form class="form" method="post" action="{{.PreviewURL}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+<input type="hidden" name="scenario" value="deadline">
+<label class="field name">Задача
+<select name="task_id" required>
+<option value="">Выбери задачу</option>
+{{range .ActiveTasks}}<option value="{{.ID}}"{{if eq .ID $.Preview.TaskID}} selected{{end}}>{{.Title}} · {{input .Deadline}}</option>{{end}}
+</select>
+</label>
+<div class="date-field field"><label>Новый дедлайн <input required type="text" name="deadline" placeholder="ДД/ММ/ГГГГ ЧЧ:ММ" maxlength="16" aria-describedby="date-format" data-calendar value="{{.Preview.Deadline}}"></label></div>
+<button>Рассчитать с новым дедлайном</button>
+</form>
+</details>
+{{end}}
+{{with .Preview.Result}}
+<section class="preview-result" aria-labelledby="preview-result-heading">
+<h3 id="preview-result-heading">Сравнение с текущим планом</h3>
+<p>Общий дефицит до и после · {{.Before}} → {{.After}} мин</p>
+{{if not .Changed}}<p>Дефицит и просрочка по задачам остались прежними.</p>{{end}}
+{{if .Rows}}
+<ul class="list">
+{{range .Rows}}
+<li>
+<strong>{{.Before.Title}}</strong>
+{{if not (.Before.Deadline.Equal .After.Deadline)}}<small>Дедлайн · {{input .Before.Deadline}} → {{input .After.Deadline}}</small>{{end}}
+<small>Запланировано · {{.Before.Planned}} → {{.After.Planned}} мин</small>
+<small>Дефицит · {{.Before.Missing}} → {{.After.Missing}} мин</small>
+{{if .After.Overdue}}
+<small class="bad">{{if .Before.Overdue}}Просрочена в обоих планах{{else}}Будет просрочена в пробном плане{{end}}</small>
+{{else if .Before.Overdue}}
+<small>Просрочка исчезнет</small>
+{{end}}
+</li>
+{{end}}
+</ul>
+{{end}}
+</section>
+{{end}}
+</details>
+{{end}}
+</section>
+<section class="panel">
+<h2>Свободное время</h2>
+{{range .Windows}}
+<form class="form edit" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{if and (eq $.FailedAction "save-window") (eq $.FailedEditID .ID)}}
+{{template "window-fields" $.EditWindow}}
+{{else}}
+{{template "window-fields" (windowFields .)}}
+{{end}}
+<button name="action" value="save-window">Сохранить интервал</button>
+<button name="action" value="remove-window" formnovalidate>Удалить</button>
+</form>
+{{end}}
+<details class="edit"{{if and (eq .FailedAction "save-window") (not .FailedEditID)}} open{{end}}>
+<summary>Добавить интервал</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}">
+<input type="hidden" name="revision" value="{{.Revision}}">
+{{template "window-fields" .AddWindow}}
+<button name="action" value="save-window">Добавить</button>
+</form>
+</details>
+<div id="weekly-windows" class="edit">
+<h3 class="weekly-heading">Еженедельные окна</h3>
+{{if .WeeklyMessage}}<p class="bad" role="alert">{{.WeeklyMessage}}</p>{{end}}
+<p class="hint">Время серии задано по местным часам. Если конец раньше начала, окно продолжается после полуночи.</p>
+<p class="hint" id="weekly-date-format">Формат даты — ДД/ММ/ГГГГ. Формат времени — ЧЧ:ММ (24 часа).</p>
+{{range .Weekly}}
+<details class="weekly-series" id="weekly-{{.ID}}"{{if or .SeriesOpen .OccurrenceOpen}} open{{end}}>
+<summary>{{.Label}}</summary>
+<details{{if .SeriesOpen}} open{{end}}>
+<summary>Вся серия</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#weekly-windows">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+{{template "weekly-fields" .Draft}}
+<button name="action" value="save-weekly">Сохранить серию</button>
+<button class="bad" name="action" value="remove-weekly" formnovalidate onclick="return confirm('Удалить серию и её исключения?')">Удалить серию</button>
+</form>
+</details>
+<details{{if .OccurrenceOpen}} open{{end}}>
+<summary>Только этот день</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#weekly-windows">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+<input type="hidden" name="id" value="{{.ID}}">
+<div class="date-field field name"><label>Дата окна по серии <input required type="text" name="occurrence_date" placeholder="ДД/ММ/ГГГГ" maxlength="10" aria-describedby="weekly-date-format" data-calendar="date" value="{{civilDate .Date}}"></label></div>
+<p class="task-form-message">Для переноса укажи новые начало и конец. Для отмены или восстановления нужна дата окна по серии.</p>
+{{template "window-fields" .Window}}
+<button name="action" value="move-occurrence">Перенести окно</button>
+<button name="action" value="skip-occurrence" formnovalidate>Отменить окно</button>
+<button name="action" value="restore-occurrence" formnovalidate>Восстановить по серии</button>
+</form>
+</details>
+{{if .Exceptions}}
+<ul class="list">
+{{range .Exceptions}}
+<li><a href="{{weeklyURL $.FormURL .RuleID .Date}}">{{civilDate .Date}}</a>
+<small>{{if .Cancelled}}Окно отменено{{else}}Перенесено на {{input .Window.Start}} — {{input .Window.End}}{{end}}</small></li>
+{{end}}
+</ul>
+{{end}}
+</details>
+{{end}}
+<details class="weekly-series"{{if .NewWeeklyOpen}} open{{end}}>
+<summary>Добавить еженедельное окно</summary>
+<form class="form" method="post" action="{{$.ChangeURL}}#weekly-windows">
+<input type="hidden" name="revision" value="{{$.Revision}}">
+{{template "weekly-fields" .NewWeekly}}
+<button name="action" value="save-weekly">Добавить серию</button>
+</form>
+</details>
+</div>
+</section>
+</div>
+</div>
+{{end}}
+{{end}}
+</main>
+{{if .Calendar}}
+<script>
+(() => {
+  const viewport = document.querySelector(".deadline-viewport");
+  const cell = document.getElementById(location.hash.slice(1));
+  const slot = cell?.matches(".deadline-table td") ? cell : null;
+  const row = slot?.parentElement || viewport.querySelector(`[data-hour="${viewport.dataset.startHour}"]`);
+  const bounds = viewport.getBoundingClientRect();
+  const header = viewport.querySelector("thead");
+  viewport.scrollTop += row.getBoundingClientRect().top - bounds.top - header.offsetHeight;
+  if (slot) {
+    viewport.scrollLeft += slot.getBoundingClientRect().left - bounds.left - row.firstElementChild.offsetWidth;
+  }
+  viewport.addEventListener("click", event => {
+    if (event.target.matches("td.calendar-cell")) {
+      event.target.querySelector(".calendar-add").click();
+    }
+  });
+  const editor = document.querySelector("#calendar-editor");
+  if (editor && typeof editor.showModal === "function") {
+    editor.removeAttribute("open");
+    editor.showModal();
+    editor.addEventListener("cancel", event => {
+      event.preventDefault();
+      const picker = editor.querySelector(".date-field details[open]");
+      if (picker) {
+        picker.open = false;
+        picker.querySelector("summary").focus();
+      } else {
+        location.assign(editor.querySelector("#calendar-editor-cancel").href);
+      }
+    });
+  }
+})();
+</script>
+{{end}}
+<script>
+(() => {
+  const months = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+  const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  const dateParts = value => /^(\d{2})\/(\d{2})\/(\d{4})/.exec(value);
+  const clock = dateParts(document.querySelector("main").dataset.planNow);
+  const pad = (number, length = 2) => String(number).padStart(length, "0");
+  let openPicker;
+
+  document.addEventListener("click", event => {
+    if (openPicker && !openPicker.contains(event.target)) openPicker.open = false;
+  });
+
+  function utcDate(year, month, day) {
+    const result = new Date(0);
+    result.setUTCFullYear(year, month - 1, day);
+    return result;
+  }
+
+  for (const input of document.querySelectorAll("[data-calendar]")) {
+    const dateOnly = input.dataset.calendar === "date";
+    const picker = document.createElement("details");
+    picker.innerHTML = '<summary>Календарь</summary><div class="calendar">' +
+      '<div class="calendar-head"><button type="button" aria-label="Предыдущий месяц">‹</button>' +
+      '<strong aria-live="polite"></strong><button type="button" aria-label="Следующий месяц">›</button></div>' +
+      '<div class="calendar-grid"></div></div>';
+    input.closest(".date-field").append(picker);
+    const summary = picker.querySelector("summary");
+    const panel = picker.querySelector(".calendar");
+    const editor = input.closest(".calendar-editor");
+    const floating = editor && typeof panel.showPopover === "function";
+    if (floating) panel.setAttribute("popover", "manual");
+    const [previous, next] = picker.querySelectorAll("button");
+    const heading = picker.querySelector("strong");
+    const grid = picker.querySelector(".calendar-grid");
+    let monthIndex;
+
+    function positionPanel() {
+      const anchor = picker.getBoundingClientRect();
+      const viewport = document.documentElement;
+      const top = anchor.bottom + 4;
+      const width = panel.offsetWidth;
+      const left = input.name === "end" ? anchor.right - width : anchor.left;
+      panel.style.top = top + "px";
+      panel.style.left = Math.max(8, Math.min(left, viewport.clientWidth - width - 8)) + "px";
+      panel.style.maxHeight = Math.max(0, viewport.clientHeight - top - 8) + "px";
+    }
+
+    function render() {
+      const year = Math.floor(monthIndex / 12);
+      const month = monthIndex % 12 + 1;
+      const selected = dateParts(input.value);
+      heading.textContent = months[month - 1] + " " + pad(year, 4);
+      previous.disabled = monthIndex === 12;
+      next.disabled = monthIndex === 119999;
+      grid.replaceChildren();
+
+      for (const weekday of weekdays) {
+        const label = document.createElement("span");
+        label.textContent = weekday;
+        grid.append(label);
+      }
+      const offset = (utcDate(year, month, 1).getUTCDay() + 6) % 7;
+      for (let i = 0; i < offset; i++) grid.append(document.createElement("span"));
+      const days = utcDate(year, month + 1, 0).getUTCDate();
+      for (let day = 1; day <= days; day++) {
+        const button = document.createElement("button");
+        const date = pad(day) + "/" + pad(month) + "/" + pad(year, 4);
+        button.type = "button";
+        button.textContent = day;
+        button.setAttribute("aria-label", date);
+        button.setAttribute("aria-pressed", String(selected?.[0] === date));
+        button.addEventListener("click", () => {
+          const time = / ([01]\d|2[0-3]):[0-5]\d$/.exec(input.value);
+          input.value = dateOnly ? date : date + (time ? time[0] : " 00:00");
+          picker.open = false;
+          input.focus();
+          if (!dateOnly) input.setSelectionRange(11, 16);
+        });
+        grid.append(button);
+      }
+    }
+
+    picker.addEventListener("toggle", () => {
+      if (!picker.open) {
+        if (floating) {
+          if (panel.matches(":popover-open")) panel.hidePopover();
+          window.removeEventListener("resize", positionPanel);
+          editor.removeEventListener("scroll", positionPanel);
+        }
+        if (openPicker === picker) openPicker = undefined;
+        return;
+      }
+      if (openPicker && openPicker !== picker) openPicker.open = false;
+      openPicker = picker;
+      const selected = dateParts(input.value);
+      const date = selected && Number(selected[2]) >= 1 && Number(selected[2]) <= 12 &&
+        Number(selected[3]) >= 1 ? selected : clock;
+      monthIndex = Number(date[3]) * 12 + Number(date[2]) - 1;
+      render();
+      if (floating && !panel.matches(":popover-open")) {
+        panel.showPopover();
+        positionPanel();
+        window.addEventListener("resize", positionPanel);
+        editor.addEventListener("scroll", positionPanel);
+      }
+    });
+    picker.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !picker.open) return;
+      event.preventDefault();
+      picker.open = false;
+      summary.focus();
+    });
+    previous.addEventListener("click", () => { monthIndex--; render(); });
+    next.addEventListener("click", () => { monthIndex++; render(); });
+  }
+})();
+</script>
+<script>
+(() => {
+  const button = document.querySelector(".theme-toggle");
+  if (!button) return;
+  let dark = false;
+  try { dark = localStorage.getItem("study-flow-theme") === "dark"; } catch {}
+  const apply = () => {
+    document.body.dataset.theme = dark ? "dark" : "light";
+    button.textContent = dark ? "Светлая тема" : "Тёмная тема";
+    button.setAttribute("aria-pressed", String(dark));
+  };
+  apply();
+  button.addEventListener("click", () => {
+    dark = !dark;
+    apply();
+    try { localStorage.setItem("study-flow-theme", dark ? "dark" : "light"); } catch {}
+  });
+})();
+</script>
+</body>
+</html>
+{{define "classroom-import"}}
+<h1>Импорт заданий</h1>
+<section class="panel import-panel">
+<h2>Google Classroom</h2>
+{{if .Message}}<p class="bad" role="alert">{{.Message}}</p>{{end}}
+{{with .Classroom}}
+{{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
+{{if not .Configured}}
+<p>Для подключения Google Classroom нужна настройка OAuth. Инструкция есть в README проекта.</p>
+{{else if not .Connected}}
+<p class="hint">Подключи Google, выбери курс и добавь в план нужные задания.</p>
+<form id="classroom-connect" method="post" action="/classroom/connect"><button class="primary">Подключить Google Classroom</button></form>
+<script>
+(() => {
+  if (typeof BroadcastChannel !== "function") return;
+  const form = document.getElementById("classroom-connect");
+  let channel;
+  let popup;
+  form.addEventListener("submit", event => {
+    if (popup && !popup.closed) {
+      event.preventDefault();
+      popup.focus();
+      return;
+    }
+    popup = window.open("", "_blank", "popup,width=520,height=680");
+    if (!popup) return;
+    event.preventDefault();
+    popup.opener = null;
+    if (!channel) {
+      channel = new BroadcastChannel("study-flow-classroom");
+      channel.addEventListener("message", event => {
+        if (event.data === "connected") location.reload();
+      });
+    }
+    const request = popup.document.createElement("form");
+    request.method = "post";
+    request.action = form.action + "?popup=1";
+    popup.document.body.append(request);
+    request.submit();
+  });
+})();
+</script>
+{{else}}
+{{if .Courses}}
+<form class="form import-controls" method="get" action="/classroom">
+<label class="field">Курс
+<select name="course" required>
+<option value="">Выбери курс</option>
+{{range .Courses}}<option value="{{.ID}}"{{if eq .ID $.Classroom.Course}} selected{{end}}>{{.Name}}</option>{{end}}
+</select>
+</label>
+<label><input type="checkbox" name="submitted" value="1"{{if .ShowSubmitted}} checked{{end}}> Показать сданные</label>
+<button>{{if .Course}}Обновить список{{else}}Показать задания{{end}}</button>
+</form>
+{{if .Course}}
+{{if .Hidden}}<p class="hint">Сданных заданий скрыто · {{.Hidden}}</p>{{end}}
+<ul class="list">
+{{range .Rows}}
+<li>
+<strong>{{.Title}}</strong>
+<small>{{if .Deadline.IsZero}}Без дедлайна{{else}}Дедлайн · {{input .Deadline}}{{end}}{{if .Submitted}} · Сдано{{end}}</small>
+{{if .Imported}}<small class="pin-status">Уже в плане</small>
+{{if not .PlanDeadline.IsZero}}<small class="bad">В личном плане другой дедлайн · {{input .PlanDeadline}}</small>{{end}}
+{{else}}
+<details>
+<summary>Добавить в план</summary>
+<form class="form" method="post" action="/classroom/import">
+<input type="hidden" name="course" value="{{$.Classroom.Course}}">
+<input type="hidden" name="work" value="{{.ID}}">
+{{if $.Classroom.ShowSubmitted}}<input type="hidden" name="submitted" value="1">{{end}}
+<label class="field">Осталось минут <input required type="number" name="minutes" min="1" max="100000"></label>
+{{if .Deadline.IsZero}}
+<div class="date-field field"><label>Дедлайн <input required name="deadline" placeholder="ДД/ММ/ГГГГ ЧЧ:ММ" maxlength="16" data-calendar></label></div>
+{{end}}
+<button class="primary">Добавить</button>
+</form>
+</details>
+{{end}}
+</li>
+{{else}}<li>В этом курсе пока нет заданий для показа.</li>{{end}}
+</ul>
+{{end}}
+{{else}}<p>В этом аккаунте нет активных курсов, где ты записан как студент.</p>{{end}}
+<form class="import-controls" method="post" action="/classroom/disconnect"><button>Отключить аккаунт</button></form>
+{{end}}
+{{end}}
+</section>
+{{end}}
+{{define "weekly-report"}}
+<h1>Недельный отчёт</h1>
+{{with .Report}}
+<section class="panel report-period">
+<h2>{{.First.Format "02/01/2006"}} — {{.Last.Format "02/01/2006"}}</h2>
+<nav class="schedule-nav" aria-label="Период отчёта">
+{{if .Previous}}<a href="{{.Previous}}">‹ Предыдущая неделя</a>{{end}}
+{{if not .Current}}<a href="/report">Текущая неделя</a>{{end}}
+{{if .Next}}<a href="{{.Next}}">Следующая неделя ›</a>{{end}}
+</nav>
+{{if $.Message}}<p class="hint bad" role="alert">{{$.Message}}</p>{{end}}
+<form class="date-field clock-fields report-date" method="get" action="/report">
+<label for="report-date">Дата в нужной неделе</label>
+<input id="report-date" required type="text" name="date" placeholder="ДД/ММ/ГГГГ" maxlength="10" data-calendar="date" value="{{$.ReportDate}}">
+<button>Показать неделю</button>
+</form>
+<dl class="report-totals">
+<div><dt>Отработанное время</dt><dd>{{.Minutes}} мин</dd></div>
+<div><dt>Выполненные блоки</dt><dd>{{.StartedBlocks}}</dd></div>
+</dl>
+<p class="hint">Блок учитывается в неделю своего начала. Минуты распределяются по датам.</p>
+</section>
+<div class="grid">
+<section class="panel">
+<h2>По дням</h2>
+<ul class="list report-list">
+{{range .Days}}
+<li><time datetime="{{.Date.Format "2006-01-02"}}">{{day .Date}}</time><span class="time">{{.Minutes}} мин</span>
+{{if $.Report.Minutes}}<meter value="{{.Minutes}}" max="{{$.Report.Peak}}" aria-hidden="true"></meter>{{end}}
+</li>
+{{end}}
+</ul>
+</section>
+<section class="panel">
+<h2>По задачам</h2>
+{{if .Tasks}}
+<ul class="list report-list">
+{{range .Tasks}}<li><strong>{{.Title}}</strong><span class="time">{{.Minutes}} мин</span></li>{{end}}
+</ul>
+{{else}}
+<p>За эту неделю выполненной работы пока нет.</p>
+{{end}}
+</section>
+</div>
+{{end}}
+{{end}}
+{{define "task-status"}}
+{{if .Overdue}}<strong class="bad">Просрочено · Осталось {{.Missing}} мин</strong>
+{{else}}
+<span>Осталось {{.Remaining}} мин</span>
+{{if .Missing}}<strong class="bad">Не хватает {{.Missing}} мин до дедлайна</strong>
+{{else}}<span>Запланировано целиком</span>{{end}}
+{{end}}
+{{end}}
+{{define "task-fields"}}
+<label class="field name">Название <input required name="title" maxlength="120" value="{{.Title}}"></label>
+<label class="field name">Категория (необязательно) <input name="category" maxlength="80" value="{{.Category}}"></label>
+<div class="task-timing">
+<div class="date-field field"><label>Дедлайн <input required type="text" name="deadline" placeholder="ДД/ММ/ГГГГ ЧЧ:ММ" maxlength="16" aria-describedby="date-format" data-calendar value="{{.Deadline}}"></label></div>
+<label class="field">Осталось минут <input required type="number" name="minutes" min="0" max="100000" value="{{.Minutes}}"></label>
+</div>
+{{end}}
+{{define "window-fields"}}
+<div class="date-field field"><label>Начало <input required type="text" name="start" placeholder="ДД/ММ/ГГГГ ЧЧ:ММ" maxlength="16" aria-describedby="date-format" data-calendar value="{{.Start}}"></label></div>
+<div class="date-field field"><label>Конец <input required type="text" name="end" placeholder="ДД/ММ/ГГГГ ЧЧ:ММ" maxlength="16" aria-describedby="date-format" data-calendar value="{{.End}}"></label></div>
+{{end}}
+{{define "remove-task-button"}}
+<button class="bad" name="action" value="remove-task" formnovalidate onclick="return confirm('Удалить задачу? Выполненные блоки останутся в истории.')">Удалить задачу</button>
+{{end}}
+{{define "weekly-fields"}}
+<fieldset class="weekly-days">
+<legend>Дни недели</legend>
+<div class="weekly-day-options">
+{{range .Days}}<label><input type="checkbox" name="weekday" value="{{.Bit}}"{{if .Checked}} checked{{end}}> {{.Name}}</label>{{end}}
+</div>
+</fieldset>
+<label class="field">Начало окна <input required type="text" name="start_time" placeholder="ЧЧ:ММ" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" aria-describedby="weekly-date-format" value="{{.Start}}"></label>
+<label class="field">Конец окна <input required type="text" name="end_time" placeholder="ЧЧ:ММ" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" aria-describedby="weekly-date-format" value="{{.End}}"></label>
+<div class="date-field field"><label>Дата начала серии <input required type="text" name="from_date" placeholder="ДД/ММ/ГГГГ" maxlength="10" aria-describedby="weekly-date-format" data-calendar="date" value="{{civilDate .From}}"></label></div>
+<div class="date-field field"><label>Дата окончания серии <input type="text" name="until_date" placeholder="ДД/ММ/ГГГГ" maxlength="10" aria-describedby="weekly-date-format" data-calendar="date" value="{{civilDate .Until}}"></label></div>
+{{end}}

@@ -1,4 +1,11 @@
 .brand { color: inherit; text-decoration: none }
+.account:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.75rem; padding-block:.6rem; overflow-wrap:anywhere }
+#signin { margin:auto; border:0; padding:1.5rem; width:min(92vw,26rem); border-radius:1rem; color:#172e25; background:#fffefa }
+body[data-theme="dark"] #signin { color:#edf4ec; background:#18251f }
+#signin::backdrop { background:#10271f80 }
+#signin input { width:100%; margin-block:.4rem }
+#signin p { margin-block:1rem }
+#signin h2 { margin-bottom:1rem }
 .loading { padding-top: 15vh; text-align: center }
 .loading span { color: #166658 }
 .loading progress { width: min(320px, 85%); accent-color: #166658 }

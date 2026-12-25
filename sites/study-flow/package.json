@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@supabase/supabase-js": "2.57.4",
     "sql.js": "1.13.0"
   }
 }

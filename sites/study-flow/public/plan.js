@@ -4,7 +4,7 @@ const shell = document.getElementById("shell");
 const busy = document.getElementById("busy");
 const failure = document.getElementById("failure");
 const legacyKey = "study-flow:plan:v1";
-const worker = new Worker("./worker.js");
+const worker = new Worker("./worker.js?v=sync1");
 const waiting = [];
 let changing = false;
 let view = new AbortController();
@@ -21,7 +21,10 @@ function showError(message) {
 worker.onmessage = ({ data }) => {
   const operation = waiting.shift();
   if (data.error) operation.reject(new Error(data.error));
-  else operation.resolve(data.result);
+  else {
+    operation.resolve(data.result);
+    if (data.result?.saved) cloud.refresh();
+  }
 };
 worker.onerror = event => {
   const message = "Ошибка загрузки Study Flow. Проверь поддержку WebAssembly и обнови страницу.";
@@ -156,7 +159,7 @@ window.addEventListener("popstate", () => {
 function startOptions() {
   let legacy = "";
   try { legacy = localStorage.getItem(legacyKey) || ""; } catch {}
-  return {type:"init", legacy, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", google: Boolean(webClient())};
+  return {type:"init", key:cloud.key, legacy:cloud.key === "current" ? legacy : "", zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", google: Boolean(webClient())};
 }
 
 const backup = document.getElementById("backup");
@@ -164,20 +167,23 @@ const restore = document.getElementById("restore");
 const file = document.getElementById("database");
 backup.onclick = async () => {
   const { data } = await callWorker({type:"export"});
+  downloadPlan(data);
+};
+function downloadPlan(data) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([data], {type:"application/octet-stream"}));
   link.download = "study-flow-" + new Date().toISOString().slice(0,10) + ".db";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-};
+}
 restore.onclick = () => file.click();
 file.onchange = async () => {
   const selected = file.files[0];
   file.value = "";
   if (!selected || changing) return;
   if (selected.size > 32*1024*1024) return alert("Выбери базу до 32 МБ.");
-  if (!confirm("Заменить текущий план в браузере данными из файла? Если план нужен, сначала скачай его копию.")) return;
-  const candidate = new Worker("./worker.js");
+  if (!confirm("Заменить текущий план данными из файла? При синхронизации изменения попадут и в облако.")) return;
+  const candidate = new Worker("./worker.js?v=sync1");
   shell.inert = true;
   try {
     const restore = new Uint8Array(await selected.arrayBuffer());
@@ -196,11 +202,13 @@ file.onchange = async () => {
 };
 
 async function boot() {
+  await cloud.init();
   const { migrated } = await callWorker(startOptions());
   if (migrated) {
     try { localStorage.removeItem(legacyKey); } catch {}
   }
   await navigate(currentRoute(), "GET", "", true);
   backup.disabled = restore.disabled = false;
+  cloud.watch();
 }
 boot().catch(error => showError(error.message));

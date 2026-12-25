@@ -9,9 +9,26 @@
   <link rel="stylesheet" href="./web/css/dashboard.css">
   <link rel="stylesheet" href="./planner.css">
   <script defer src="./google.js"></script>
-  <script defer src="./plan.js"></script>
+  <script defer src="./cloud-config.js"></script>
+  <script defer src="./cloud.js"></script>
+  <script defer src="./plan.js?v=sync1"></script>
 </head>
 <body>
+  <div class="wrap account" hidden id="account">
+    <span id="sync-status" role="status"></span>
+    <button type="button" hidden id="resolve-plan">Выбрать версию</button>
+    <button type="button" id="account-button">Войти по почте</button>
+  </div>
+  <dialog id="signin">
+    <form id="email-login">
+      <h2>Вход в Study Flow</h2>
+      <label>Электронная почта<input name="email" type="email" autocomplete="email" required></label>
+      <label hidden>Код из письма<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" disabled required></label>
+      <p role="status">Если входишь впервые, создадим аккаунт для синхронизации плана.</p>
+      <button type="submit">Получить код</button>
+      <button type="button" id="cancel-login">Отмена</button>
+    </form>
+  </dialog>
   <div id="shell">
     <main class="wrap loading" role="status">
       <h1>Study <span>Flow</span></h1>
@@ -24,10 +41,11 @@
     <p></p><button type="button" onclick="location.reload()">Перезагрузить</button>
   </aside>
   <footer class="wrap site-footer">
-    <p>План сохраняется в этом браузере. Для переноса на другое устройство скачай копию.</p>
+    <p>План сохраняется в браузере. Здесь можно скачать или восстановить резервную копию.</p>
     <div>
       <button id="backup" type="button" disabled>Скачать план</button>
       <button id="restore" type="button" disabled>Загрузить план</button>
+      <button id="previous" type="button" hidden>Скачать предыдущую версию</button>
       <input type="file" id="database" accept=".db,.sqlite,.sqlite3" hidden>
       <a href="./">О Study Flow</a>
       <a href="./privacy.html">Конфиденциальность</a>

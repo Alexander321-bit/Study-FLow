@@ -4,6 +4,7 @@ importScripts("./wasm_exec.js", "./sql-wasm.js");
 
 let storage;
 let version = 0;
+let planKey = "current";
 let engine;
 let googleToken = "";
 let expires = 0;
@@ -22,7 +23,7 @@ function openStorage() {
 function getPlan() {
   return new Promise((resolve, reject) => {
     const tx = storage.transaction("plans", "readonly");
-    const read = tx.objectStore("plans").get("current");
+    const read = tx.objectStore("plans").get(planKey);
     read.onsuccess = () => resolve(read.result);
     read.onerror = () => reject(read.error);
   });
@@ -32,7 +33,7 @@ function savePlan(data) {
   return new Promise((resolve, reject) => {
     const tx = storage.transaction("plans", "readwrite");
     const plans = tx.objectStore("plans");
-    const check = plans.get("current");
+    const check = plans.get(planKey);
     let conflict = false;
     check.onsuccess = () => {
       if ((check.result?.version || 0) !== version) {
@@ -40,7 +41,7 @@ function savePlan(data) {
         tx.abort();
         return;
       }
-      plans.put({ version: version + 1, data }, "current");
+      plans.put({ version: version + 1, data, revision: check.result?.revision, dirty: true }, planKey);
     };
     tx.oncomplete = () => {
       version++;
@@ -63,7 +64,8 @@ function snapshot() {
   return bytes;
 }
 
-async function start({ zone, legacy, google, restore }) {
+async function start({ zone, legacy, google, restore, key = "current", validateOnly = false }) {
+  planKey = key;
   storage = await openStorage();
   const saved = await getPlan();
   version = saved?.version || 0;
@@ -75,7 +77,7 @@ async function start({ zone, legacy, google, restore }) {
   resetPragmas(studyDB);
   // Only restore a Study Flow file. Reject active schema objects before
   // running any of the application's migrations or looking at a plan.
-  if (restore) {
+  if (restore || (key !== "current" && bytes)) {
     const valid = studyDB.exec(`SELECT
       (SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('tasks','availability','settings','history'))=4
       AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') OR sql LIKE 'CREATE VIRTUAL%')`);
@@ -94,7 +96,7 @@ async function start({ zone, legacy, google, restore }) {
   });
   const result = await request("GET", "/", "");
   if (result.status !== 200) throw Error("Не удалось прочитать данные Study Flow.");
-  if (!bytes || restore) await savePlan(snapshot());
+  if (!validateOnly && (!bytes || restore)) await savePlan(snapshot());
   return { migrated: Boolean(!bytes && legacy) };
 }
 
@@ -119,6 +121,7 @@ async function handle(message) {
   const result = await request(method, path, body);
   if (method === "POST" && result.status === 303 && path !== "/classroom/disconnect") {
     await savePlan(snapshot());
+    result.saved = true;
   }
   return result;
 }
